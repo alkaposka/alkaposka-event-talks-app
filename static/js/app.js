@@ -31,6 +31,8 @@ const selectedCountText = document.getElementById('selected-count-text');
 const tweetSelectedBtn = document.getElementById('tweet-selected-btn');
 const exportCsvBtn = document.getElementById('export-csv-btn');
 const exportBtnText = document.getElementById('export-btn-text');
+const themeToggleBtn = document.getElementById('theme-toggle-btn');
+const themeIcon = document.getElementById('theme-icon');
 
 const loadingGrid = document.getElementById('loading-grid');
 const updatesGrid = document.getElementById('updates-grid');
@@ -52,6 +54,7 @@ const hashtagPills = document.querySelectorAll('.hashtag-pill');
 
 // Initialize App
 document.addEventListener('DOMContentLoaded', () => {
+    initTheme();
     fetchReleases();
     setupEventListeners();
     initProgressRing();
@@ -62,6 +65,9 @@ function setupEventListeners() {
     // Refresh & Retry
     refreshBtn.addEventListener('click', () => fetchReleases(true));
     retryBtn.addEventListener('click', () => fetchReleases(true));
+    
+    // Theme Toggle
+    themeToggleBtn.addEventListener('click', toggleTheme);
     
     // Search
     searchInput.addEventListener('input', handleSearch);
@@ -737,4 +743,30 @@ function exportToCSV() {
     document.body.removeChild(link);
     
     showToast('Success', `Successfully exported ${count} updates to CSV.`, 'success');
+}
+
+// Initialize Theme from localStorage
+function initTheme() {
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    if (savedTheme === 'light') {
+        document.body.classList.add('light-theme');
+        themeIcon.className = 'fa-solid fa-moon';
+    } else {
+        document.body.classList.remove('light-theme');
+        themeIcon.className = 'fa-solid fa-sun';
+    }
+}
+
+// Toggle light/dark mode theme
+function toggleTheme() {
+    const isLight = document.body.classList.toggle('light-theme');
+    if (isLight) {
+        localStorage.setItem('theme', 'light');
+        themeIcon.className = 'fa-solid fa-moon';
+        showToast('Theme Changed', 'Switched to Light Mode', 'success');
+    } else {
+        localStorage.setItem('theme', 'dark');
+        themeIcon.className = 'fa-solid fa-sun';
+        showToast('Theme Changed', 'Switched to Dark Mode', 'success');
+    }
 }
