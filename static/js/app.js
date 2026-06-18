@@ -29,6 +29,8 @@ const clearSearchBtn = document.getElementById('clear-search-btn');
 const categoryPills = document.getElementById('category-pills');
 const selectedCountText = document.getElementById('selected-count-text');
 const tweetSelectedBtn = document.getElementById('tweet-selected-btn');
+const exportCsvBtn = document.getElementById('export-csv-btn');
+const exportBtnText = document.getElementById('export-btn-text');
 
 const loadingGrid = document.getElementById('loading-grid');
 const updatesGrid = document.getElementById('updates-grid');
@@ -70,6 +72,7 @@ function setupEventListeners() {
     
     // Multi-Select Action
     tweetSelectedBtn.addEventListener('click', openTweetComposerForSelected);
+    exportCsvBtn.addEventListener('click', exportToCSV);
     
     // Modal Close
     closeModalBtn.addEventListener('click', closeComposer);
@@ -333,6 +336,9 @@ function renderGrid() {
                     <span>Official Release Notes</span>
                 </a>
                 <div class="card-actions">
+                    <button class="btn-card-action btn-card-copy" title="Copy to Clipboard" data-id="${update.id}">
+                        <i class="fa-regular fa-copy"></i>
+                    </button>
                     <button class="btn-card-action btn-card-tweet" title="Share on X" data-id="${update.id}">
                         <i class="fa-brands fa-x-twitter"></i>
                     </button>
@@ -355,6 +361,12 @@ function renderGrid() {
             const newCheckedState = !checkbox.checked;
             checkbox.checked = newCheckedState;
             handleCheckboxChange(update.id, newCheckedState, card);
+        });
+        
+        // Individual Copy Action
+        card.querySelector('.btn-card-copy').addEventListener('click', (e) => {
+            e.stopPropagation();
+            copyCardToClipboard(update, card.querySelector('.btn-card-copy'));
         });
         
         // Individual Tweet Action
@@ -384,6 +396,14 @@ function updateSelectionUI() {
     const size = selectedUpdateIds.size;
     selectedCountText.textContent = `${size} update${size !== 1 ? 's' : ''} selected`;
     tweetSelectedBtn.disabled = size === 0;
+    
+    // Dynamically update the Export button text based on selection state
+    if (size > 0) {
+        exportBtnText.textContent = `Export Selected (${size}) to CSV`;
+    } else {
+        const count = filteredUpdates ? filteredUpdates.length : 0;
+        exportBtnText.textContent = `Export Filtered (${count}) to CSV`;
+    }
 }
 
 // Toast Notifications Helper
@@ -641,4 +661,80 @@ function sendTweetIntent() {
     
     showToast('Success', 'Opened Twitter/X composer in a new tab.', 'success');
     closeComposer();
+}
+
+// Copy Card Plain Text to Clipboard
+function copyCardToClipboard(update, btn) {
+    const textToCopy = `${update.date} - ${update.type}\n${update.text}\n\nDetails: ${update.link}`;
+    
+    navigator.clipboard.writeText(textToCopy).then(() => {
+        showToast('Success', 'Copied update details to clipboard!', 'success');
+        
+        // Visual button confirmation state
+        const icon = btn.querySelector('i');
+        icon.className = 'fa-solid fa-check';
+        btn.style.borderColor = 'var(--category-feature)';
+        btn.style.color = 'var(--category-feature)';
+        
+        setTimeout(() => {
+            icon.className = 'fa-regular fa-copy';
+            btn.style.borderColor = '';
+            btn.style.color = '';
+        }, 2000);
+    }).catch(err => {
+        console.error('Clipboard copy failed:', err);
+        showToast('Error', 'Failed to copy to clipboard.', 'error');
+    });
+}
+
+// Export Selected or Filtered Updates to CSV Format
+function exportToCSV() {
+    const itemsToExport = selectedUpdateIds.size > 0
+        ? allUpdates.filter(u => selectedUpdateIds.has(u.id))
+        : filteredUpdates;
+        
+    if (itemsToExport.length === 0) {
+        showToast('Warning', 'No updates available to export.', 'warning');
+        return;
+    }
+    
+    // Build CSV Content
+    const headers = ['Date', 'Type', 'Description', 'Link'];
+    const csvRows = [headers.join(',')];
+    
+    itemsToExport.forEach(item => {
+        const row = [
+            item.date,
+            item.type,
+            item.text,
+            item.link
+        ].map(val => {
+            const escaped = (val || '').replace(/"/g, '""');
+            if (escaped.includes(',') || escaped.includes('"') || escaped.includes('\n') || escaped.includes('\r')) {
+                return `"${escaped}"`;
+            }
+            return escaped;
+        });
+        csvRows.push(row.join(','));
+    });
+    
+    const csvContent = csvRows.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    
+    // Direct browser download
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    
+    const timestamp = new Date().toISOString().split('T')[0];
+    const count = itemsToExport.length;
+    const scope = selectedUpdateIds.size > 0 ? 'selected' : 'filtered';
+    link.setAttribute('download', `bigquery_releases_${scope}_${timestamp}_${count}.csv`);
+    
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    showToast('Success', `Successfully exported ${count} updates to CSV.`, 'success');
 }
