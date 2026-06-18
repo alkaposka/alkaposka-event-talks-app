@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Pulse - Track & Tweet Updates</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Style Sheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="dark-theme">
+    <!-- Decorative Ambient Glows -->
+    <div class="ambient-glow glow-1"></div>
+    <div class="ambient-glow glow-2"></div>
+    
+    <div class="app-container">
+        <!-- Dashboard Header -->
+        <header class="app-header">
+            <div class="header-main">
+                <div class="logo-area">
+                    <div class="logo-icon">
+                        <i class="fa-solid fa-cubes-stacked"></i>
+                    </div>
+                    <div class="logo-text">
+                        <h1>BigQuery <span>Release Pulse</span></h1>
+                        <p class="subtitle">Real-time intelligence dashboard for Google BigQuery updates</p>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <div class="sync-status">
+                        <span class="status-indicator success"></span>
+                        <span id="sync-text">Loading feed status...</span>
+                    </div>
+                    <button id="refresh-btn" class="btn btn-secondary" title="Fetch latest release notes">
+                        <i id="refresh-icon" class="fa-solid fa-rotate"></i>
+                        <span>Refresh Feed</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Warning banner (if using fallback data) -->
+        <div id="warning-banner" class="warning-banner hidden">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span id="warning-message"></span>
+        </div>
+
+        <!-- Dashboard Stats Grid -->
+        <section class="stats-container">
+            <div class="stat-card">
+                <div class="stat-icon purple"><i class="fa-solid fa-rss"></i></div>
+                <div class="stat-details">
+                    <span class="stat-label">Total Updates</span>
+                    <span id="stat-total" class="stat-value">0</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon emerald"><i class="fa-solid fa-circle-check"></i></div>
+                <div class="stat-details">
+                    <span class="stat-label">Features</span>
+                    <span id="stat-features" class="stat-value">0</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon amber"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                <div class="stat-details">
+                    <span class="stat-label">Issues & Changes</span>
+                    <span id="stat-issues" class="stat-value">0</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon blue"><i class="fa-solid fa-bullhorn"></i></div>
+                <div class="stat-details">
+                    <span class="stat-label">Announcements</span>
+                    <span id="stat-announcements" class="stat-value">0</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Dashboard Content -->
+        <main class="dashboard-main">
+            <!-- Filter Sidebar / Controls -->
+            <section class="controls-panel">
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <input type="text" id="search-input" placeholder="Search updates by keywords..." autocomplete="off">
+                    <button id="clear-search-btn" class="clear-search-btn hidden" title="Clear search">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div class="filter-group">
+                    <span class="filter-group-title">Filter by Category</span>
+                    <div class="filter-pills" id="category-pills">
+                        <button class="filter-pill active" data-category="all">
+                            All <span class="pill-count" id="count-all">0</span>
+                        </button>
+                        <button class="filter-pill" data-category="Feature">
+                            Features <span class="pill-count" id="count-feature">0</span>
+                        </button>
+                        <button class="filter-pill" data-category="Announcement">
+                            Announcements <span class="pill-count" id="count-announcement">0</span>
+                        </button>
+                        <button class="filter-pill" data-category="Issue">
+                            Issues <span class="pill-count" id="count-issue">0</span>
+                        </button>
+                        <button class="filter-pill" data-category="Changed">
+                            Changes <span class="pill-count" id="count-changed">0</span>
+                        </button>
+                        <button class="filter-pill" data-category="Deprecated">
+                            Deprecated <span class="pill-count" id="count-deprecated">0</span>
+                        </button>
+                        <button class="filter-pill" data-category="Resolved">
+                            Resolved <span class="pill-count" id="count-resolved">0</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="view-controls">
+                    <div class="selection-info">
+                        <span id="selected-count-text">0 updates selected</span>
+                    </div>
+                    <button id="tweet-selected-btn" class="btn btn-primary btn-tweet" disabled>
+                        <i class="fa-brands fa-x-twitter"></i>
+                        <span>Tweet Selected</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Cards Container -->
+            <section class="feed-section">
+                <!-- Loading Skeleton Grid -->
+                <div id="loading-grid" class="cards-grid">
+                    <!-- Skeletons will be injected by JavaScript or pre-rendered -->
+                    <div class="card skeleton">
+                        <div class="skeleton-header"></div>
+                        <div class="skeleton-title"></div>
+                        <div class="skeleton-content-line"></div>
+                        <div class="skeleton-content-line"></div>
+                        <div class="skeleton-content-line short"></div>
+                        <div class="skeleton-footer"></div>
+                    </div>
+                    <div class="card skeleton">
+                        <div class="skeleton-header"></div>
+                        <div class="skeleton-title"></div>
+                        <div class="skeleton-content-line"></div>
+                        <div class="skeleton-content-line"></div>
+                        <div class="skeleton-content-line short"></div>
+                        <div class="skeleton-footer"></div>
+                    </div>
+                    <div class="card skeleton">
+                        <div class="skeleton-header"></div>
+                        <div class="skeleton-title"></div>
+                        <div class="skeleton-content-line"></div>
+                        <div class="skeleton-content-line"></div>
+                        <div class="skeleton-content-line short"></div>
+                        <div class="skeleton-footer"></div>
+                    </div>
+                </div>
+
+                <!-- Actual Cards Grid -->
+                <div id="updates-grid" class="cards-grid hidden"></div>
+
+                <!-- Empty State -->
+                <div id="empty-state" class="empty-state hidden">
+                    <div class="empty-icon"><i class="fa-solid fa-inbox"></i></div>
+                    <h3>No updates found</h3>
+                    <p>Try modifying your search keywords or choosing a different category filter.</p>
+                </div>
+
+                <!-- Error State -->
+                <div id="error-state" class="empty-state error hidden">
+                    <div class="empty-icon text-rose"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    <h3>Failed to fetch release notes</h3>
+                    <p id="error-description">An error occurred while connecting to the BigQuery release feed.</p>
+                    <button id="retry-btn" class="btn btn-primary mt-4">
+                        <i class="fa-solid fa-arrows-rotate"></i>
+                        <span>Retry Connection</span>
+                    </button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Tweet Composer Modal -->
+    <div id="tweet-modal" class="modal-overlay hidden">
+        <div class="modal-container">
+            <div class="modal-header">
+                <div class="modal-title-area">
+                    <div class="modal-title-icon"><i class="fa-brands fa-x-twitter"></i></div>
+                    <h3>Draft Tweet</h3>
+                </div>
+                <button class="modal-close-btn" id="close-modal-btn">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <!-- Tweet Sandbox Box -->
+                <div class="tweet-composer-box">
+                    <div class="composer-avatar">
+                        <div class="avatar-fallback"><i class="fa-solid fa-user"></i></div>
+                    </div>
+                    <div class="composer-content">
+                        <div class="composer-handle">
+                            <span class="user-name">You</span>
+                            <span class="user-handle">@release_pulse</span>
+                        </div>
+                        <textarea id="tweet-textarea" placeholder="What's happening?" maxlength="1000"></textarea>
+                        
+                        <!-- Attachments Preview -->
+                        <div class="tweet-card-preview" id="tweet-link-preview">
+                            <div class="preview-content">
+                                <div class="preview-domain">docs.cloud.google.com</div>
+                                <div class="preview-title">BigQuery - Release notes</div>
+                                <div class="preview-desc" id="tweet-preview-desc">Clicking the link will jump to the exact release note.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Helper Tools -->
+                <div class="composer-helpers">
+                    <div class="helper-section">
+                        <span class="helper-label">Quick Shorten:</span>
+                        <button id="auto-shorten-btn" class="btn btn-outline btn-xs" title="Trim description text to fit X character limit">
+                            <i class="fa-solid fa-scissors"></i> Auto-Shorten to Fit
+                        </button>
+                    </div>
+                    <div class="helper-section">
+                        <span class="helper-label">Suggested Tags:</span>
+                        <div class="hashtag-pills">
+                            <button class="hashtag-pill" data-tag="#BigQuery">#BigQuery</button>
+                            <button class="hashtag-pill" data-tag="#GoogleCloud">#GoogleCloud</button>
+                            <button class="hashtag-pill" data-tag="#GCP">#GCP</button>
+                            <button class="hashtag-pill" data-tag="#DataEngineering">#DataEngineering</button>
+                            <button class="hashtag-pill" data-tag="#Serverless">#Serverless</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-footer">
+                <div class="limit-indicator">
+                    <div class="progress-ring-container">
+                        <svg class="progress-ring" width="36" height="36">
+                            <circle class="progress-ring__circle-bg" stroke="#23324d" stroke-width="3" fill="transparent" r="14" cx="18" cy="18"/>
+                            <circle class="progress-ring__circle" id="char-progress-ring" stroke="#1a73e8" stroke-width="3" fill="transparent" r="14" cx="18" cy="18"/>
+                        </svg>
+                        <span id="char-counter" class="char-counter">280</span>
+                    </div>
+                </div>
+                <div class="footer-actions">
+                    <button class="btn btn-secondary" id="cancel-tweet-btn">Cancel</button>
+                    <button class="btn btn-primary btn-tweet" id="send-intent-btn">
+                        <i class="fa-brands fa-x-twitter"></i>
+                        <span>Tweet on X</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification System -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Main JavaScript Application -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
